@@ -156,7 +156,7 @@ bool GestureRecognizer::start() {
                         case(RecognizerState::OneFingerOngoing): {
                             if (t.type == TouchEvent::Type::Begin) {
                                 if(_active.size() >= 2) {
-                                    if(!_ofs.lockedOnGesture(std::chrono::milliseconds(_cfg.gestureToLockMs), now)) {
+                                    if(_active.size() == 2 && _ofs.canUpgrade(now, std::chrono::milliseconds(_cfg.gestureToLockMs))) {
                                         _ofs.reset();
 
                                         auto it = _active.begin();
@@ -176,19 +176,17 @@ bool GestureRecognizer::start() {
                         } break;
                         case(RecognizerState::TwoFingerOngoing): {
                             if(t.type == TouchEvent::Type::Begin) { 
-                                if(_active.size() >= 3) {
-                                    if(!_tfs.lockedOnGesture(std::chrono::milliseconds(_cfg.gestureToLockMs), now)) {
-                                        _tfs.reset();
-                                        std::array<std::pair<TouchEvent, TouchEvent>, 3> t;
-                                        int i = 0;
-                                        for (auto& kv : _active) t[i++] = kv.second;
-                                        _thfs.begin(t, now);
-                                        _state = RecognizerState::ThreeFingerOngoing;
-                                    } else {
-                                        ignoreTouch(t.id);                   // лишний палец: zoom/swipe продолжается
-                                    }
-                                    continue; 
+                                if(_active.size() >= 3 && _tfs.canUpgrade(now, std::chrono::milliseconds(_cfg.gestureToLockMs))) {
+                                    _tfs.reset();
+                                    std::array<std::pair<TouchEvent, TouchEvent>, 3> t;
+                                    int i = 0;
+                                    for (auto& kv : _active) t[i++] = kv.second;
+                                    _thfs.begin(t, now);
+                                    _state = RecognizerState::ThreeFingerOngoing;
+                                } else {
+                                    ignoreTouch(t.id);
                                 }
+                                continue; 
                             }
 
                             _tfs.onEvent(t, now);
@@ -204,7 +202,6 @@ bool GestureRecognizer::start() {
                             _thfs.onEvent(t, now);
                             if(t.type == TouchEvent::Type::End) 
                                 endGesture(t.id, RecognizerState::ThreeFingerOngoing);
-                            // continue;
                         } break;
                     }
 

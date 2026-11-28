@@ -52,7 +52,15 @@ private:
     int _outputWidth;
     int _outputHeight;
 
-    enum class State { Idle, Pressed, Swipe, Hold, Swallow, TapWait, DoubleTapPressed };
+    enum class State { 
+        Idle, 
+        Pressed, 
+        Swipe, 
+        Hold, 
+        Swallow, 
+        TapWait, 
+        DoubleTapPressed 
+    };
 
     struct P { float x, y; };
     struct Metrics { float travel, dSpread; };

@@ -42,8 +42,12 @@ struct TwoFingerFSM {
     std::optional<TimePoint> nextDeadline();
     void reset();
     bool busy() const { return _state != State::Idle; }
-    bool lockedOnGesture(const std::chrono::milliseconds timeout, const TimePoint &now) {
-        return (_state != State::Idle && (now - _downTime > timeout));
+    // bool lockedOnGesture(const std::chrono::milliseconds timeout, const TimePoint &now) {
+    //     return (_state == State::Pressed && (now - _downTime > timeout));
+    // }
+
+    bool canUpgrade(TimePoint &now, const std::chrono::milliseconds timeout) const {
+        return _state == State::Pressed && now - _downTime <= std::chrono::milliseconds(timeout);
     }
 
     private:

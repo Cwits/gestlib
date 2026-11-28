@@ -38,7 +38,11 @@ class OneFingerFSM {
     std::optional<TimePoint> nextDeadline(); 
     bool busy() const { return _state != state::Idle; }
     bool lockedOnGesture(const std::chrono::milliseconds, const TimePoint &);
-
+    
+    bool canUpgrade(TimePoint &now, const std::chrono::milliseconds timeout) const {
+        return _state == state::Stroke && now - _startEventTime <= std::chrono::milliseconds(timeout);
+    }
+    
     private:
     OneFingerFSMConfig _cfg;
     int _driverWidth;

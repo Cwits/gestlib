@@ -118,6 +118,12 @@ void processGestures(const std::vector<Gesture> & gestures) {
             case(Gestures::ThreeFingerTap):
                 std::cout << "it's a Three Finger Tap" << std::endl;
             break;
+            case(Gestures::ThreeFingerDoubleTap):
+                std::cout << "it's a Three Finger ThreeFingerDoubleTap" << std::endl;
+            break;
+            case(Gestures::ThreeFingerHold):
+                std::cout << "it's a Three Finger ThreeFingerHold" << std::endl;
+            break;
             case(Gestures::ThreeFingerSwipe):
                 std::cout << "it's a Three Finger Swipe" << std::endl;
             break;

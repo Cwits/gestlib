@@ -31,6 +31,7 @@ set(SOURCES src/drivers/Generic.cpp
             src/GestureRecognizer.cpp
             src/OneFingerFSM.cpp
             src/TwoFingerFSM.cpp
+            src/ThreeFingerFSM.cpp
             src/Feeder.cpp)
 
 add_library(GestLib STATIC ${SOURCES})

@@ -7,6 +7,7 @@
 #include "TouchDriver.h"
 #include "OneFingerFSM.h"
 #include "TwoFingerFSM.h"
+#include "ThreeFingerFSM.h"
 
 #include <vector>
 #include <atomic>
@@ -26,6 +27,7 @@ struct RecognizerConfig {
 
     OneFingerFSMConfig oneCfg;
     TwoFingerFSMConfig twoCfg;
+    ThreeFingerFSMConfig threeCfg;
 };
 
 class GestureRecognizer {
@@ -50,7 +52,8 @@ class GestureRecognizer {
     enum class RecognizerState {
         Idle,
         OneFingerOngoing,
-        TwoFingerOngoing
+        TwoFingerOngoing,
+        ThreeFingerOngoing
     };
 
     RecognizerState _state = RecognizerState::Idle;
@@ -62,10 +65,13 @@ class GestureRecognizer {
     void refresh();
 
     int nextPollTimeout(const TimePoint &);
+    void ignoreTouch(int id);
+    void endGesture(int endedId, RecognizerState);
 
     TouchDriver *_dri;
     OneFingerFSM _ofs;
     TwoFingerFSM _tfs;
+    ThreeFingerFSM _thfs;
 
     std::mutex _lock;
     std::vector<Gesture> _gesturesQueue;
@@ -80,9 +86,10 @@ class GestureRecognizer {
     std::unordered_map<int, std::pair<TouchEvent, TouchEvent>> _active;
     std::unordered_set<int> _ignored;
 
-    void pushGesture(Gesture gest);
+    void pushGesture(Gesture gest);//make it const
     friend class OneFingerFSM;
     friend class TwoFingerFSM;
+    friend class ThreeFingerFSM;
 /*
     struct CapturedTouch {
         TouchCapture* capture = nullptr;

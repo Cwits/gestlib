@@ -23,7 +23,8 @@ GestureRecognizer::GestureRecognizer(GestLib::RecognizerConfig cfg) :
     _cfg(cfg),    
     _dri(nullptr), 
     _ofs(*this, cfg.oneCfg),
-    _tfs(*this, cfg.twoCfg)
+    _tfs(*this, cfg.twoCfg),
+    _thfs(*this, cfg.threeCfg)
 {
     _running = false;
     _gesturesQueue.clear();
@@ -41,9 +42,11 @@ bool GestureRecognizer::init(TouchDriver *dri) {
 
     if(!_ofs.init(dri->width(), dri->height())) { std::cerr << "Failed to init state machine one" << std::endl; return false; }
     if(!_tfs.init(dri->width(), dri->height())) { std::cerr << "Failed to init state machine two" << std::endl; return false; }
-
+    if(!_thfs.init(dri->width(), dri->height())) { std::cerr << "Failed to init state machine three" << std::endl; return false; }
+    
     _ofs.outputResolution(_cfg.outputWidth, _cfg.outputHeight);
     _tfs.outputResolution(_cfg.outputWidth, _cfg.outputHeight);
+    _thfs.outputResolution(_cfg.outputWidth, _cfg.outputHeight);
 
     _efd = eventfd(0, EFD_NONBLOCK);
     
@@ -152,8 +155,7 @@ bool GestureRecognizer::start() {
                         } break;
                         case(RecognizerState::OneFingerOngoing): {
                             if (t.type == TouchEvent::Type::Begin) {
-                                if(_active.size() >= 3) { cancelAll(); continue; }
-                                if(_active.size() == 2) {
+                                if(_active.size() >= 2) {
                                     if(!_ofs.lockedOnGesture(std::chrono::milliseconds(_cfg.gestureToLockMs), now)) {
                                         _ofs.reset();
 
@@ -164,8 +166,7 @@ bool GestureRecognizer::start() {
                                         _tfs.begin(a, b, now);
                                         _state = RecognizerState::TwoFingerOngoing;
                                     } else {
-                                        _ignored.insert(t.id);
-                                        _active.erase(t.id);
+                                        ignoreTouch(t.id);
                                     }
                                     continue;
                                 }
@@ -174,28 +175,48 @@ bool GestureRecognizer::start() {
                         
                         } break;
                         case(RecognizerState::TwoFingerOngoing): {
-                            if(t.type == TouchEvent::Type::Begin) { cancelAll(); continue; }
+                            if(t.type == TouchEvent::Type::Begin) { 
+                                if(_active.size() >= 3) {
+                                    if(!_tfs.lockedOnGesture(std::chrono::milliseconds(_cfg.gestureToLockMs), now)) {
+                                        _tfs.reset();
+                                        std::array<std::pair<TouchEvent, TouchEvent>, 3> t;
+                                        int i = 0;
+                                        for (auto& kv : _active) t[i++] = kv.second;
+                                        _thfs.begin(t, now);
+                                        _state = RecognizerState::ThreeFingerOngoing;
+                                    } else {
+                                        ignoreTouch(t.id);                   // лишний палец: zoom/swipe продолжается
+                                    }
+                                    continue; 
+                                }
+                            }
 
                             _tfs.onEvent(t, now);
 
-                            if(t.type == TouchEvent::Type::End) {
-                                for(auto& kv : _active) {
-                                    if(kv.first != t.id) 
-                                        _ignored.insert(kv.first);
-                                }
-                                _active.clear();
-                                _state = RecognizerState::Idle;
+                            if(t.type == TouchEvent::Type::End)
+                                endGesture(t.id, RecognizerState::TwoFingerOngoing);
+                        } break;
+                        case(RecognizerState::ThreeFingerOngoing): {
+                            if(t.type == TouchEvent::Type::Begin) { 
+                                ignoreTouch(t.id); 
+                                continue; 
                             }
+                            _thfs.onEvent(t, now);
+                            if(t.type == TouchEvent::Type::End) 
+                                endGesture(t.id, RecognizerState::ThreeFingerOngoing);
+                            // continue;
                         } break;
                     }
 
                     if(t.type == TouchEvent::Type::End) _active.erase(t.id);
                 // }
                 _tfs.endFrame();
+                _thfs.endFrame();
                 refresh();
             }
             _ofs.tick(now);
             _tfs.tick(now);
+            _thfs.tick(now);
             refresh();
         }  
 
@@ -211,7 +232,7 @@ bool GestureRecognizer::start() {
 int GestureRecognizer::nextPollTimeout(const TimePoint &now) {
     /*std::optional<TimePoint> deadline;// = _ofs.nextDeadline();
     
-    for(auto dl : { _ofs.nextDeadline(), _tfs.nextDeadline() }) {
+    for(auto dl : { _ofs.nextDeadline(), _tfs.nextDeadline(), _thfs.nextDeadline() }) {
         if(dl && (!deadline || *dl < *deadline)) deadline = dl;
     }
     if(!deadline) {
@@ -228,13 +249,24 @@ int GestureRecognizer::nextPollTimeout(const TimePoint &now) {
             return 20;
 }
 
+void GestureRecognizer::ignoreTouch(int id) {
+    _ignored.insert(id);
+    _active.erase(id);
+}
+
+void GestureRecognizer::endGesture(int endedId, RecognizerState) {
+    for (auto& kv : _active) if (kv.first != endedId) _ignored.insert(kv.first);
+    _active.clear();
+    _state = RecognizerState::Idle;
+}
+
 void GestureRecognizer::pushGesture(Gesture gest) {
     std::lock_guard<std::mutex> lock(_lock);
     _gesturesQueue.push_back(gest);
 }
 
 void GestureRecognizer::refresh() {
-    const bool idle = _active.empty() && !_ofs.busy() && !_tfs.busy();
+    const bool idle = _active.empty() && !_ofs.busy() && !_tfs.busy() && !_thfs.busy();
     if(_state == RecognizerState::OneFingerOngoing && _active.empty() && !_ofs.busy()) 
         _state = RecognizerState::Idle;
     
@@ -252,6 +284,7 @@ void GestureRecognizer::refresh() {
 void GestureRecognizer::reset() {
     _ofs.reset();
     _tfs.reset();
+    _thfs.reset();
     std::lock_guard<std::mutex> lock(_lock);
     _gesturesQueue.clear();
 }
@@ -259,6 +292,7 @@ void GestureRecognizer::reset() {
 void GestureRecognizer::cancelAll() {
     _ofs.reset();
     _tfs.reset();
+    _thfs.reset();
     for (auto& kv : _active) _ignored.insert(kv.first);
     _active.clear();
     _state = RecognizerState::Idle;

@@ -16,15 +16,15 @@ struct GestureRecognizer;
 
 struct TwoFingerFSMConfig {
     int   tapTimeout       = 300;   // ms
-    int   doubleTapTimeout = 250;   // ms, пауза между двумя двухпальцевыми тапами
+    int   doubleTapTimeout = 250;   // ms,
     int   doubleTapRadius  = 100;   // driver units
-    int   decideDistance   = 8;    // driver units: пока движение меньше - жест не классифицируем
-    float swipeRatio       = 1.5f;  // Swipe, если смещение центра > swipeRatio * изменение «вектора между пальцами»
-    float rotateRatio      = 1.0f;  // Rotate, если тангенциальная часть > rotateRatio * радиальной
-    int   moveStep         = 1;     // driver units, минимальный шаг между Move
+    int   decideDistance   = 8;    // driver units
+    float swipeRatio       = 1.5f;  // Swipe, if center movement > swipeRatio * diff vector between fingers
+    float rotateRatio      = 1.0f;  // Rotate, if tangental part > rotateRatio * radial
+    int   moveStep         = 1;     // driver units, min step between Move
     bool  swipeEnabled     = true;
     bool  rotateEnabled    = false;
-    bool  doubleTapEnabled = true;  // false -> TwoFingerTap уходит сразу
+    bool  doubleTapEnabled = true;  // false -> TwoFingerTap immediately
 };
 
 struct TwoFingerFSM {
@@ -42,6 +42,9 @@ struct TwoFingerFSM {
     std::optional<TimePoint> nextDeadline();
     void reset();
     bool busy() const { return _state != State::Idle; }
+    bool lockedOnGesture(const std::chrono::milliseconds timeout, const TimePoint &now) {
+        return (_state != State::Idle && (now - _downTime > timeout));
+    }
 
     private:
     TwoFingerFSMConfig _cfg;
@@ -60,16 +63,6 @@ struct TwoFingerFSM {
         Swallow, 
         TapWait, 
         DoubleTapPressed 
-    };
-
-    struct Finger { 
-        int id = -1; 
-        int sx = 0;
-        int sy = 0;
-        int x = 0;
-        int y = 0;
-        int rx = 0;
-        int ry = 0; 
     };
     
     struct Metrics { 

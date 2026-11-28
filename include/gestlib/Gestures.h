@@ -121,6 +121,30 @@ struct RotateGesture {
     float deltaAngle;
 };
 
+
+struct ThreeFingerTap {
+    int x;
+    int y;
+};
+struct ThreeFingerDoubleTap {
+    int x;
+    int y;
+};
+struct ThreeFingerHold {
+    GestureState state;
+    int x;
+    int y;
+    int dx;
+    int dy;
+};
+struct ThreeFingerSwipe {
+    GestureState state;
+    int x;
+    int y;
+    int dx;
+    int dy;
+};
+
 struct TouchDownEvent {
     int x;
     int y;
@@ -149,6 +173,10 @@ struct Gesture {
         TwoFingerSwipe tfSwipe;
         ZoomGesture zoom;
         RotateGesture rotate;
+        ThreeFingerTap threeTap;
+        ThreeFingerDoubleTap threeDTap;
+        ThreeFingerHold threeHold;
+        ThreeFingerSwipe threeSwipe;
     };
 };
 

@@ -164,7 +164,6 @@ TwoFingerFSM::Metrics TwoFingerFSM::measure() const {
     return m;
 }
 
-
 void TwoFingerFSM::tryClassify() {
     const Metrics m = measure();
     if(std::max(m.travel, m.rel) < _cfg.decideDistance) return;
@@ -264,7 +263,7 @@ void TwoFingerFSM::emit(GestureState gs) {
             return; 
         break;
     }
-    // _sink(g);
+    
     _recognizer.pushGesture(g);
     for(auto& f : _f) { 
         f.rx = f.x; 

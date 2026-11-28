@@ -22,6 +22,17 @@ struct TouchEvent {
 
 using TimePoint = std::chrono::time_point<std::chrono::steady_clock>;
 
+
+struct Finger { 
+    int id  = -1; 
+    int sx  = 0;
+    int sy  = 0;
+    int x   = 0;
+    int y   = 0;
+    int rx  = 0;
+    int ry  = 0; 
+};
+
 struct timer {
     timer() { _active = false; }
     void start(int timeout, const TimePoint &now) {
